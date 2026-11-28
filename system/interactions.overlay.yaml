@@ -1,0 +1,202 @@
+# Interactions of pricing (STANDARD.md Part B): every call this context MAKES
+# (technology + operation + business) and every event it consumes.
+#
+# Outbound rest / mcp / a2a interactions: NONE. pricing never calls a sibling
+# synchronously (cross-context facts arrive only as events); its only
+# invocation technology is event.publish through the transactional outbox
+# drained by the cmd/api relay. The MCP server (2 tools) and the A2A agent
+# (skills item_price, quote_status) are read-only and trigger no use case that
+# publishes. ItemPriceChanged is raised by several use cases, hence one
+# interaction per (use case, type, channel).
+apiVersion: warehouse/interactions/v1
+application: ../application.yaml
+
+interactions:
+
+  - id: create-item-price-publish-item-price-changed
+    technology: event.publish
+    operation:
+      asset: pricing/asyncapi
+      id: publishPricingEvents
+      effect: write
+      event: { channel: retailnetwork.pricing.events, type: com.retailnetwork.storefront.pricing.itemprice.ItemPriceChanged }
+    business:
+      capability: pricing.item-price
+      process: item-pricing
+      useCase: CreateItemPrice
+      triggers:
+        - { kind: api, via: rest, ref: createItemPrice, actor: "human:merchandiser" }
+      purpose: Announce the first list and effective price of a catalogue item once its ItemPrice is created.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: set-list-price-publish-item-price-changed
+    technology: event.publish
+    operation:
+      asset: pricing/asyncapi
+      id: publishPricingEvents
+      effect: write
+      event: { channel: retailnetwork.pricing.events, type: com.retailnetwork.storefront.pricing.itemprice.ItemPriceChanged }
+    business:
+      capability: pricing.item-price
+      process: item-pricing
+      useCase: SetListPrice
+      triggers:
+        - { kind: api, via: rest, ref: setListPrice, actor: "human:merchandiser" }
+      purpose: Announce the new list and effective price when a list price change moves the published view.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: schedule-sale-publish-item-price-changed
+    technology: event.publish
+    operation:
+      asset: pricing/asyncapi
+      id: publishPricingEvents
+      effect: write
+      event: { channel: retailnetwork.pricing.events, type: com.retailnetwork.storefront.pricing.itemprice.ItemPriceChanged }
+    business:
+      capability: pricing.sale-window
+      process: sale-scheduling
+      useCase: ScheduleSale
+      triggers:
+        - { kind: api, via: rest, ref: scheduleSale, actor: "human:merchandiser" }
+      purpose: Announce the sale price when the scheduled sale window is already open.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: cancel-sale-publish-item-price-changed
+    technology: event.publish
+    operation:
+      asset: pricing/asyncapi
+      id: publishPricingEvents
+      effect: write
+      event: { channel: retailnetwork.pricing.events, type: com.retailnetwork.storefront.pricing.itemprice.ItemPriceChanged }
+    business:
+      capability: pricing.sale-window
+      process: sale-cancellation
+      useCase: CancelSale
+      triggers:
+        - { kind: api, via: rest, ref: cancelSale, actor: "human:merchandiser" }
+      purpose: Announce the effective price reverting to the list price when the live sale is cancelled.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: withdraw-price-publish-item-price-withdrawn
+    technology: event.publish
+    operation:
+      asset: pricing/asyncapi
+      id: publishPricingEvents
+      effect: write
+      event: { channel: retailnetwork.pricing.events, type: com.retailnetwork.storefront.pricing.itemprice.ItemPriceWithdrawn }
+    business:
+      capability: pricing.item-price
+      process: item-price-withdrawal
+      useCase: WithdrawPrice
+      triggers:
+        - { kind: api, via: rest, ref: withdrawPrice, actor: "human:merchandiser" }
+      purpose: Announce that the item price is withdrawn and the item no longer has a price.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: publish-boundaries-publish-item-price-changed
+    technology: event.publish
+    operation:
+      asset: pricing/asyncapi
+      id: publishPricingEvents
+      effect: write
+      event: { channel: retailnetwork.pricing.events, type: com.retailnetwork.storefront.pricing.itemprice.ItemPriceChanged }
+    business:
+      capability: pricing.sale-window
+      process: sale-window-boundary-publication
+      useCase: PublishBoundaries
+      triggers:
+        - { kind: schedule, ref: publish-boundaries, actor: system }
+      purpose: Announce the effective price when a sale window starts or ends and the effective price moved (policy PublishEffectivePriceOnWindowBoundary).
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: consumer-publish-item-price-withdrawn
+    technology: event.publish
+    operation:
+      asset: pricing/asyncapi
+      id: publishPricingEvents
+      effect: write
+      event: { channel: retailnetwork.pricing.events, type: com.retailnetwork.storefront.pricing.itemprice.ItemPriceWithdrawn }
+    business:
+      capability: pricing.item-price
+      process: withdraw-on-discontinue
+      useCase: Consumer
+      triggers:
+        - { kind: event, ref: com.retailnetwork.commerce.offer-availability.catalogitem.CatalogItemDiscontinued, actor: system }
+      purpose: Withdraw the ACTIVE price of a discontinued catalogue item and announce it (policy WithdrawOnDiscontinue).
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: publish-charge-schedule-publish-delivery-charge-schedule-changed
+    technology: event.publish
+    operation:
+      asset: pricing/asyncapi
+      id: publishPricingEvents
+      effect: write
+      event: { channel: retailnetwork.pricing.events, type: com.retailnetwork.storefront.pricing.deliverychargeschedule.DeliveryChargeScheduleChanged }
+    business:
+      capability: pricing.delivery-charge
+      process: delivery-charge-publication
+      useCase: PublishChargeSchedule
+      triggers:
+        - { kind: api, via: rest, ref: publishChargeSchedule, actor: "human:merchandiser" }
+      purpose: Announce the new delivery charge schedule per service tier.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: publish-tax-table-publish-tax-table-changed
+    technology: event.publish
+    operation:
+      asset: pricing/asyncapi
+      id: publishPricingEvents
+      effect: write
+      event: { channel: retailnetwork.pricing.events, type: com.retailnetwork.storefront.pricing.taxtable.TaxTableChanged }
+    business:
+      capability: pricing.tax-table
+      process: tax-table-publication
+      useCase: PublishTaxTable
+      triggers:
+        - { kind: api, via: rest, ref: publishTaxTable, actor: "human:merchandiser" }
+      purpose: Announce the new synthetic tax table version.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: issue-price-quote-publish-price-quote-issued-analytics
+    technology: event.publish
+    operation:
+      asset: pricing/asyncapi
+      id: publishPricingAnalytics
+      effect: write
+      event: { channel: retailnetwork.pricing.analytics, type: com.retailnetwork.storefront.pricing.pricequote.PriceQuoteIssued }
+    business:
+      capability: pricing.price-quote
+      process: price-quoting
+      useCase: IssuePriceQuote
+      triggers:
+        - { kind: api, via: rest, ref: issuePriceQuote, actor: "agent:checkout" }
+      purpose: Analytics-only fact that a binding, expiring PriceQuote was issued for a checkout session.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+subscriptions:
+
+  - id: consume-offer-availability-receive-offer-availability-events
+    operation:
+      asset: offer-availability/asyncapi
+      id: publishOfferAvailabilityEvents
+      consumerOperation: receiveOfferAvailabilityEvents
+      event:
+        channel: retailnetwork.offer-availability.events
+        types:
+          - com.retailnetwork.commerce.offer-availability.catalogitem.CatalogItemCreated
+          - com.retailnetwork.commerce.offer-availability.catalogitem.CatalogItemDiscontinued
+    business:
+      capability: pricing.catalog-item-view
+      process: catalog-item-tracking
+      useCases: [Consumer]
+      purpose: Keep CatalogItemView current (item created or discontinued) so only ACTIVE catalogue items can be priced, and withdraw the price of a discontinued item.

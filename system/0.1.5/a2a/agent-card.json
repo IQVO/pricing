@@ -1,0 +1,64 @@
+{
+  "supportedInterfaces": [
+    {
+      "url": "http://pricing-a2a.warehouse-systems.svc.cluster.local:8093/",
+      "protocolBinding": "JSONRPC",
+      "protocolVersion": "1.0"
+    }
+  ],
+  "capabilities": {
+    "pushNotifications": false,
+    "streaming": false
+  },
+  "defaultInputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "description": "Pricing agent for the retail network: answers what a catalogue item sells for right now (state, list price, effective price at this instant, planned and running sale windows) and what a previously issued price quote priced (lines, delivery charges, tax, total, and whether it is still ISSUED or already EXPIRED). It is read-only: it returns what the REST GET routes return and never changes a price, a sale or a quote, and it exposes no cost or margin data.",
+  "name": "pricing",
+  "provider": {
+    "organization": "IQVO",
+    "url": "https://github.com/IQVO/pricing"
+  },
+  "skills": [
+    {
+      "description": "Read of one item price by catalogItemId: its state (ACTIVE or WITHDRAWN), list price, the effective price at this instant (the running sale price, else the list price), every sale window with its saleId, price and from/to instants, and the version. Amounts are minor units of the stated currency. Answers a 404 problem when the item has no price.",
+      "examples": [
+        "{\"skill\":\"item_price\",\"arguments\":{\"catalogItemId\":\"sku-1\"}}"
+      ],
+      "id": "item_price",
+      "inputModes": [
+        "application/json"
+      ],
+      "name": "Current price of a catalogue item",
+      "tags": [
+        "pricing",
+        "item-price",
+        "read",
+        "authority:L1"
+      ]
+    },
+    {
+      "description": "Read of one price quote by quoteId: ISSUED or EXPIRED at this instant (a quote past its expiresAt is EXPIRED whether or not the policy stored it yet), the cart it priced, its lines (unit price and line total), the delivery charge per shipment group, tax, total, the price/schedule/tax-table versions it used, and issuedAt/expiresAt. Amounts are minor units of the quote currency. Answers a 404 problem for an unknown quote. It never issues a quote.",
+      "examples": [
+        "{\"skill\":\"quote_status\",\"arguments\":{\"quoteId\":\"quote-1\"}}"
+      ],
+      "id": "quote_status",
+      "inputModes": [
+        "application/json"
+      ],
+      "name": "Status and breakdown of an issued price quote",
+      "tags": [
+        "pricing",
+        "price-quote",
+        "read",
+        "authority:L1"
+      ]
+    }
+  ],
+  "version": "ccd232f-arm64"
+}
