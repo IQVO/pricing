@@ -1,0 +1,320 @@
+{
+  "apiVersion": "warehouse/mcp-primitives/v1",
+  "server": "com.retailnetwork.storefront/pricing",
+  "tools": [
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Read what one catalogue item sells for: its state (ACTIVE or WITHDRAWN), the list price, the effective price at this instant (the running sale price, else the list price), every sale window (saleId, price, from and to instants) and the version. Amounts are minor units of the stated currency. Read-only; an item with no price fails with not-found.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "description": "the catalogue item id whose price is read, e.g. sku-1"
+          }
+        },
+        "required": [
+          "catalogItemId"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_item_price",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "listPrice": {
+            "type": "object",
+            "properties": {
+              "amountMinor": {
+                "type": "integer"
+              },
+              "currency": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "amountMinor",
+              "currency"
+            ],
+            "additionalProperties": false
+          },
+          "effectivePrice": {
+            "type": "object",
+            "properties": {
+              "amountMinor": {
+                "type": "integer"
+              },
+              "currency": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "amountMinor",
+              "currency"
+            ],
+            "additionalProperties": false
+          },
+          "sales": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "saleId": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "object",
+                  "properties": {
+                    "amountMinor": {
+                      "type": "integer"
+                    },
+                    "currency": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amountMinor",
+                    "currency"
+                  ],
+                  "additionalProperties": false
+                },
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "saleId",
+                "price",
+                "from",
+                "to"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "state",
+          "listPrice",
+          "effectivePrice",
+          "sales",
+          "version"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Read one price quote: ISSUED or EXPIRED at this instant (a quote past its expiresAt is EXPIRED whether or not the policy stored it yet), the cart it priced, its lines (unit price and line total), the delivery charge per shipment group, tax, total, the price, charge schedule and tax table versions it used, and issuedAt and expiresAt. Amounts are minor units of the quote currency. Read-only: it never issues a quote; an unknown id fails with not-found.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "quoteId": {
+            "type": "string",
+            "description": "the price quote id, as returned when the quote was issued"
+          }
+        },
+        "required": [
+          "quoteId"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_price_quote",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "quoteId": {
+            "type": "string"
+          },
+          "cartId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "catalogItemId": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "unitPrice": {
+                  "type": "object",
+                  "properties": {
+                    "amountMinor": {
+                      "type": "integer"
+                    },
+                    "currency": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amountMinor",
+                    "currency"
+                  ],
+                  "additionalProperties": false
+                },
+                "lineTotal": {
+                  "type": "object",
+                  "properties": {
+                    "amountMinor": {
+                      "type": "integer"
+                    },
+                    "currency": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amountMinor",
+                    "currency"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "catalogItemId",
+                "quantity",
+                "unitPrice",
+                "lineTotal"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "groups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "groupNo": {
+                  "type": "integer"
+                },
+                "tier": {
+                  "type": "string"
+                },
+                "deliveryCharge": {
+                  "type": "object",
+                  "properties": {
+                    "amountMinor": {
+                      "type": "integer"
+                    },
+                    "currency": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amountMinor",
+                    "currency"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "groupNo",
+                "tier",
+                "deliveryCharge"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "taxMinor": {
+            "type": "integer"
+          },
+          "totalMinor": {
+            "type": "integer"
+          },
+          "versions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "issuedAt": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "quoteId",
+          "cartId",
+          "state",
+          "currency",
+          "lines",
+          "groups",
+          "taxMinor",
+          "totalMinor",
+          "versions",
+          "issuedAt",
+          "expiresAt"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "resources": [],
+  "resourceTemplates": [
+    {
+      "description": "The current price of one catalogue item: state (ACTIVE or WITHDRAWN), list price, the effective price at this instant, every sale window and the version. Amounts are minor units. An unknown item is an error.",
+      "mimeType": "application/json",
+      "name": "item price",
+      "uriTemplate": "warehouse://pricing/item-prices/{catalogItemId}"
+    }
+  ],
+  "prompts": [
+    {
+      "arguments": [
+        {
+          "name": "catalogItemId",
+          "description": "the catalogue item id whose price to explain, e.g. sku-1",
+          "required": true
+        }
+      ],
+      "description": "Operator procedure for explaining what one catalogue item sells for: read the item price, interpret list versus effective price and sale windows, read a quote that references the item, and know when to hand over to a human pricing operator.",
+      "name": "explain_item_price"
+    }
+  ]
+}

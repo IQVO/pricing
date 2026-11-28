@@ -1,0 +1,20 @@
+{
+  "name": "com.retailnetwork.storefront/pricing",
+  "version": "0.1.5",
+  "title": "Pricing MCP",
+  "description": "Owns what a shopper pays: the list price and sale windows per catalogue item, the delivery charge per service tier, a synthetic tax table, and the binding, immutable, expiring PriceQuote a checkout session is confirmed against.",
+  "websiteUrl": "https://iqvo.github.io/pricing/",
+  "repository": {
+    "url": "https://github.com/IQVO/pricing",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "http://localhost:8010/api/mcp/pricing",
+      "protocolVersions": [
+        "2026-07-28"
+      ]
+    }
+  ]
+}

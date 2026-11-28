@@ -1,0 +1,39 @@
+# pricing 0.1.5 (v0.1.5, ccd232f) - System Assets & Interaction Standard v0.4
+apiVersion: warehouse/application/v1
+application:
+  id: pricing
+  name: Pricing
+  kind: bounded-context
+  version: 0.1.5
+  description: Pricing - item prices, charge schedules, sales, tax tables and price quotes in one configured
+    currency; consumes offer-availability events and publishes price events from the transactional outbox
+    on retailnetwork.pricing.events
+  repository: https://github.com/IQVO/pricing
+  owners:
+  - claudioed
+  lifecycle: production
+subdomain:
+  id: storefront
+  name: Digital Storefront
+  summary: 'The digital storefront: a separate domain inside the retail-network organization that owns
+    what a shopper sees, holds in a cart, pays and is charged.'
+boundedContext:
+  id: pricing
+  name: Pricing
+  classification: Core
+  tier: Digital Storefront, storefront tier
+  purpose: 'Owns what a shopper pays: the list price and sale windows per catalogue item, the delivery
+    charge per service tier, a synthetic tax table, and the binding, immutable, expiring PriceQuote a
+    checkout session is confirmed against. One configured currency, integer minor units; promotions are
+    a later phase (D10).'
+  publishes:
+  - retailnetwork.pricing.analytics
+  - retailnetwork.pricing.events
+tags:
+- item-price
+- deliverychargeschedule
+- tax-table
+- price-quote
+- delivery-charge
+assets: system-assets.yaml
+interactions: interactions.yaml
