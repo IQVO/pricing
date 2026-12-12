@@ -30,7 +30,7 @@ serialise, with illustrative values.
 | lefthook | optional | `lefthook install` wires `fmt-check vet lint` at pre-commit and `make check` at pre-push |
 
 The fleet runs **one** Kafka broker, reachable at `localhost:9092` from the
-kind cluster's external access; the docker-compose Kafka is retired and this
+k3s cluster's external access; the docker-compose Kafka is retired and this
 repository ships no compose file. The service needs Postgres **and** Kafka to
 boot and to be ready: there is no in-memory or permissive mode.
 

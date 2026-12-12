@@ -73,7 +73,7 @@ Service traffic to the pod until a broker answers.
 ## Downstream: REST
 
 `cmd/api` serves the routes of [API reference](/docs/api-reference). Through the
-kind cluster's Kong edge they sit under `/api/pricing` (the path is stripped
+k3s cluster's Kong edge they sit under `/api/pricing` (the path is stripped
 before the service). `checkout` calls `POST /price-quotes` when a session opens
 and reads the quote back at confirm; `product-discovery` pages `GET /item-prices`
 only to bootstrap or rebuild its projection, never on a shopper request, following
@@ -85,7 +85,7 @@ retryable and `422` as a business refusal.
 
 ## Downstream: A2A
 
-`cmd/a2a` (off by default, enabled in the kind cluster) answers two read-only
+`cmd/a2a` (off by default, enabled in the k3s cluster) answers two read-only
 skills over JSON-RPC 2.0 on `/` and `/a2a`, through Kong under
 `/api/a2a/pricing`. It carries delegation only: facts between contexts still
 travel as CloudEvents ([ADR 0007](/docs/adr/0007-a2a-inbound-adapter)). Domain
@@ -114,5 +114,5 @@ rejections come back in the message as problems, never as JSON-RPC errors.
 `/api/pricing` (path stripped) and the A2A route `/api/a2a/pricing`, points the
 database at the `pricing-db` Secret (`DATABASE_URL` through PgBouncer,
 `MIGRATIONS_DATABASE_URL` direct), sets the consumer group
-`pricing-offer-availability` and the currency `USD` (the kind cluster's retail
+`pricing-offer-availability` and the currency `USD` (the k3s cluster's retail
 network is a US one; the binary's own default is `BRL`).
