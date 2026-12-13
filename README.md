@@ -118,7 +118,7 @@ Real PostgreSQL and Kafka only (`DATABASE_URL`, `KAFKA_BROKERS` and
 `OFFER_AVAILABILITY_CONSUMER_GROUP` are mandatory; a boot error names the
 missing variable). Migrations run automatically at boot. There is no compose
 file in this repo — point the variables at any Postgres/Kafka (the fleet's
-`warehouse-infra` kind cluster or the integration tests' testcontainers both
+`warehouse-infra` k3s cluster or the integration tests' testcontainers both
 work).
 
 ```sh

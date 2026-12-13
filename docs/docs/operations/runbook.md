@@ -27,7 +27,7 @@ be healthy. Every variable is on [Configuration](/docs/operations/configuration)
 
 The chart is `charts/pricing` (packaged by the `release` job as
 `oci://ghcr.io/iqvo/pricing:<version>`; the image is
-`ghcr.io/iqvo/pricing:v<version>`). The kind cluster deploys it through the
+`ghcr.io/iqvo/pricing:v<version>`). The k3s cluster deploys it through the
 warehouse-infra ArgoCD app with the local image `warehouse/pricing`. The
 packaging checklist is [Before the first release](/docs/operations/before-first-release).
 

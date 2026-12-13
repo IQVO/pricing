@@ -117,7 +117,7 @@ Source: `cmd/api/main.go`, `cmd/a2a/main.go`, `cmd/mcp/main.go`, `charts/pricing
 (`a2a-deployment.yaml`, `a2a-route.yaml`, `mcp-deployment.yaml`, `mcp-route.yaml`, `httproute.yaml`) and
 `warehouse-infra` `helm-values/pricing.yaml` for the Kong paths.
 
-The edge is Kong on `:8000`; the kind cluster routes `/api/pricing` to the api
+The edge is Kong on `:8000`; the k3s cluster routes `/api/pricing` to the api
 Service, `/api/a2a/pricing` to the agent and `/api/mcp/pricing` to the MCP
 server (the last needs `mcp.route.enabled`; warehouse-infra does not set it yet). Kafka is one broker platform-wide.
 

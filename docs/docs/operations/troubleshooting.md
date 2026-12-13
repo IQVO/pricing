@@ -64,7 +64,7 @@ retrying the identical request with the same key executes the work again
 | 422 | `empty-quote` | A quote request with no lines | Send at least one line |
 | 422 | `no-charge-schedule` / `no-tax-table` | No `CURRENT` schedule or tax table was ever published | Publish one; until then every checkout fails (watch `pricing_quotes_issued_total` by `reason`) |
 | 422 | `negative-amount` | A negative amount | Amounts are zero or more minor units |
-| 422 | `currency-mismatch` | An amount is not in `PRICING_CURRENCY` (the kind cluster configures `USD`) | Send the configured currency |
+| 422 | `currency-mismatch` | An amount is not in `PRICING_CURRENCY` (the k3s cluster configures `USD`) | Send the configured currency |
 | 422 | `validation-failed` | Any other value rule: invalid id (1 to 64 characters of `A-Z a-z 0-9 . _ : -`), quantity outside 1 to 1000, more than 100 lines or 50 groups, a line in no group or in two, a postal prefix that is not 3 upper-case letters or digits, more than 50 sale windows, a window that ends in the past | The `detail` names the rule |
 | 500 | `internal-error` | An unexpected error (never leaks the message; it is logged) | Read the ERROR log line with the same `request_id` |
 
