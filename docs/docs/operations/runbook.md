@@ -156,6 +156,10 @@ the handler returned nil (at-least-once). Each message is handled inside one
 unit of work together with the inbox claim on the CloudEvents `id`
 (`processed_events`), so a redelivery is a no-op.
 
+- The consumed topic does not exist yet (offer-availability has never published): the consumer waits before it joins
+  its group (ADR 0012), polling the broker metadata (backoff 250 ms to 5 s, no limit) and logging INFO `consumed topics
+  do not exist yet; the consumer group has not joined` at most every ~10 s. It joins by itself once the topic exists;
+  no restart or manual first event is needed, and `/readyz` ignores topics.
 - Not a CloudEvent, or an unknown `type`: logged at WARN and committed past.
 - Payload that can never apply (a `catalogItemId` that is not a valid id):
   dead-lettered at once with no retry.
