@@ -139,11 +139,11 @@ func propGoods(t *rapid.T, sc propScenario, q *quote.PriceQuote) int64 {
 	return sum
 }
 
-// TestIssueArithmeticMatchesArbitraryPrecision: for every valid request, up to the documented maxima (100 lines of
+// TestIssueArithmeticMatchesArbitraryPrecisionProp: for every valid request, up to the documented maxima (100 lines of
 // 1000 units at 1e9 minor units, 50 groups charged 1e9, 100% tax) the quote's line totals, delivery charges, tax
 // (half-up on goods plus delivery) and total equal the big-integer computation, so nothing overflows int64; tax is
 // within 0..goods+delivery and the total never falls below the goods.
-func TestIssueArithmeticMatchesArbitraryPrecision(t *testing.T) {
+func TestIssueArithmeticMatchesArbitraryPrecisionProp(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		sc := propDrawScenario(t)
 		q, events, err := quote.Issue(sc.in, sc.sched, sc.table)
@@ -167,9 +167,9 @@ func TestIssueArithmeticMatchesArbitraryPrecision(t *testing.T) {
 	})
 }
 
-// TestIssueTaxIsMonotoneInTheRate: with everything else equal, a higher rate never lowers the tax or the total, and
+// TestIssueTaxIsMonotoneInTheRateProp: with everything else equal, a higher rate never lowers the tax or the total, and
 // a zero rate quotes goods plus delivery exactly.
-func TestIssueTaxIsMonotoneInTheRate(t *testing.T) {
+func TestIssueTaxIsMonotoneInTheRateProp(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		sc := propDrawScenario(t)
 		r1 := rapid.IntRange(0, tax.MaxRateBasisPoints).Draw(t, "r1")
@@ -195,9 +195,9 @@ func TestIssueTaxIsMonotoneInTheRate(t *testing.T) {
 	})
 }
 
-// TestIssueRefusesWhatTheCheckoutCouldNotFreeze: any single defect in an otherwise valid request is refused with
+// TestIssueRefusesWhatTheCheckoutCouldNotFreezeProp: any single defect in an otherwise valid request is refused with
 // the matching error and nothing is quoted.
-func TestIssueRefusesWhatTheCheckoutCouldNotFreeze(t *testing.T) {
+func TestIssueRefusesWhatTheCheckoutCouldNotFreezeProp(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		sc := propDrawScenario(t)
 		in := sc.in
@@ -226,9 +226,9 @@ func TestIssueRefusesWhatTheCheckoutCouldNotFreeze(t *testing.T) {
 	})
 }
 
-// TestExpireIsLegalOnlyOnceTheQuoteLapsed: Expire before expiresAt is an illegal transition that changes nothing; at
+// TestExpireIsLegalOnlyOnceTheQuoteLapsedProp: Expire before expiresAt is an illegal transition that changes nothing; at
 // or after it the quote becomes EXPIRED at version 2, a second Expire is a no-op, and ExpiredAt is monotone in time.
-func TestExpireIsLegalOnlyOnceTheQuoteLapsed(t *testing.T) {
+func TestExpireIsLegalOnlyOnceTheQuoteLapsedProp(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		sc := propDrawScenario(t)
 		q, _, err := quote.Issue(sc.in, sc.sched, sc.table)

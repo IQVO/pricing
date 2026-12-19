@@ -34,6 +34,7 @@ type propModel struct {
 	evaluated time.Time
 	pub       itemprice.View
 	seq       int
+	cov       *modelCoverage
 }
 
 func (m *propModel) inputs(cat itemprice.CatalogState) itemprice.Inputs {
@@ -55,34 +56,47 @@ func (m *propModel) settled(t *rapid.T, what string, events []shared.Event) {
 	m.version++
 	m.evaluated = m.now
 	v := m.wantView()
+	m.cov.ran("ok:" + what)
 	if v == m.pub {
 		if len(events) != 0 {
 			t.Fatalf("%s raised %d events though the published view did not move", what, len(events))
 		}
+		m.cov.ran("quiet:" + what)
 		return
 	}
-	if len(events) != 1 {
-		t.Fatalf("%s raised %d events, want one ItemPriceChanged for %+v (published %+v)", what, len(events), v, m.pub)
+	// the expected event is built from the model alone: the subject is the id the model created the item with
+	want := []shared.Event{itemprice.ItemPriceChanged{
+		Header:        shared.Header{Version: m.version, At: m.now},
+		CatalogItemID: propItemID, Currency: cur,
+		ListPriceMinor: v.ListMinor, EffectivePriceMinor: v.EffectiveMinor, SaleEndsAt: v.SaleEndsAt,
+	}}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("%s raised %+v, want %+v (published before %+v)", what, events, want, m.pub)
 	}
-	ev, ok := events[0].(itemprice.ItemPriceChanged)
-	if !ok || ev.ListPriceMinor != v.ListMinor || ev.EffectivePriceMinor != v.EffectiveMinor || !ev.SaleEndsAt.Equal(v.SaleEndsAt) ||
-		ev.Currency != cur || ev.AggregateVersion() != m.version || !ev.OccurredAt().Equal(m.now) || ev.SubjectID() != string(m.p.ID()) {
-		t.Fatalf("%s raised %+v, want view %+v at version %d", what, events[0], v, m.version)
-	}
+	m.cov.ran("event:" + what)
 	m.pub = v
 }
 
-func propRefused(t *rapid.T, what string, err error, events []shared.Event, allowed ...error) {
+// propItemID is the catalogItemId every model run creates its item with.
+const propItemID itemprice.ID = "sku-1"
+
+// refused checks a refusal (an error from the allowed set, no event) and records which kind it was.
+func (m *propModel) refused(t *rapid.T, what string, err error, events []shared.Event, allowed ...error) {
+	t.Helper()
+	m.cov.ran("refused:" + what + ":" + propRefused(t, what, err, events, allowed...).Error())
+}
+
+// propRefused checks a refusal: no event, and the error is the FIRST of the refusals the model predicts (the model
+// lists them in the order the documented rules apply: state, catalogue, amount, currency, bounds, price, overlap).
+func propRefused(t *rapid.T, what string, err error, events []shared.Event, predicted ...error) error {
 	t.Helper()
 	if err == nil || len(events) != 0 {
 		t.Fatalf("%s: err = %v with %d events, want a refusal", what, err, len(events))
 	}
-	for _, a := range allowed {
-		if errors.Is(err, a) {
-			return
-		}
+	if !errors.Is(err, predicted[0]) {
+		t.Fatalf("%s: err = %v, want %v (all predicted: %v)", what, err, predicted[0], predicted)
 	}
-	t.Fatalf("%s: err = %v, want one of %v", what, err, allowed)
+	return predicted[0]
 }
 
 // advance moves the clock forward by whole hours (so it lands exactly on window boundaries), by minutes, or not at
@@ -95,71 +109,82 @@ func (m *propModel) advance(t *rapid.T) {
 	m.now = m.now.Add(time.Duration(rapid.IntRange(0, 240).Draw(t, "minutes")) * time.Minute)
 }
 
-// propWild decides whether a command is drawn from the whole input space (and mostly refused) or from the valid
-// region, so that accepted commands, overlaps and boundaries are reached often.
-func propWild(t *rapid.T) bool { return rapid.IntRange(0, 3).Draw(t, "wild") == 0 }
-
-func propCatalog(t *rapid.T) itemprice.CatalogState {
-	if !propWild(t) {
-		return itemprice.CatalogActive
+// propFault returns "" for half the commands (a command drawn from the valid region, so accepted commands, boundaries
+// and deep states are common) and otherwise exactly ONE fault from faults, so every documented refusal is reached
+// often rather than masked by an earlier one.
+func propFault(t *rapid.T, faults ...string) string {
+	if rapid.Bool().Draw(t, "faulty") {
+		return rapid.SampledFrom(faults).Draw(t, "fault")
 	}
-	return rapid.SampledFrom([]itemprice.CatalogState{
-		itemprice.CatalogActive, itemprice.CatalogActive, itemprice.CatalogActive, itemprice.CatalogActive,
-		itemprice.CatalogDiscontinued, itemprice.CatalogUnknown,
-	}).Draw(t, "catalog")
+	return ""
 }
 
-func propAmountOf(t *rapid.T, lo, hi int64) int64 {
-	if !propWild(t) && lo <= hi {
-		return rapid.Int64Range(lo, hi).Draw(t, "amount")
+func propBadCatalog(t *rapid.T) itemprice.CatalogState {
+	return rapid.SampledFrom([]itemprice.CatalogState{itemprice.CatalogDiscontinued, itemprice.CatalogUnknown}).Draw(t, "catalog")
+}
+
+// drawSetList draws the next list price (above every held sale, or the current one) with at most one fault.
+func (m *propModel) drawSetList(t *rapid.T) (itemprice.CatalogState, shared.Money) {
+	cat, currency := itemprice.CatalogActive, cur
+	lo := m.highestSale() + 1
+	amount := rapid.OneOf(rapid.Int64Range(lo, max(lo, 300)), rapid.Just(m.list)).Draw(t, "amount")
+	switch propFault(t, "catalog", "negative", "currency", "overMax", "notAboveSale", "notAboveSale", "notAboveSale", "notAboveSale") {
+	case "catalog":
+		cat = propBadCatalog(t)
+	case "negative":
+		amount = -rapid.Int64Range(1, shared.MaxMinor).Draw(t, "negative")
+	case "currency":
+		currency = "USD"
+	case "overMax":
+		amount = shared.MaxMinor + rapid.Int64Range(1, 2).Draw(t, "over")
+	case "notAboveSale": // equal to a held sale price is the boundary of ErrSaleNotBelowList
+		if len(m.sales) > 0 {
+			amount = rapid.SampledFrom(m.sales).Draw(t, "heldSale").price - rapid.Int64Range(0, 1).Draw(t, "belowBy")
+		}
 	}
-	return rapid.OneOf(
-		rapid.Int64Range(-1, max(hi, 0)+1),
-		rapid.SampledFrom([]int64{0, shared.MaxMinor, shared.MaxMinor + 1}),
-	).Draw(t, "amount")
+	return cat, shared.Money{AmountMinor: amount, Currency: currency}
+}
+
+// predictMoney lists the refusals every command shares, in the order the rules apply: a withdrawn price, the
+// catalogue view, then the amount (negative, foreign currency, above MaxMinor).
+func (m *propModel) predictMoney(cat itemprice.CatalogState, money shared.Money) []error {
+	var want []error
+	if !m.active {
+		want = append(want, shared.ErrIllegalTransition)
+	}
+	if cat != itemprice.CatalogActive {
+		want = append(want, itemprice.ErrUnknownCatalogItem)
+	}
+	if money.AmountMinor < 0 {
+		want = append(want, shared.ErrNegativeAmount)
+	}
+	if money.Currency != cur {
+		want = append(want, shared.ErrCurrencyMismatch)
+	}
+	if money.AmountMinor > shared.MaxMinor {
+		want = append(want, shared.ErrValidation)
+	}
+	return want
 }
 
 func (m *propModel) setList(t *rapid.T) {
-	cat, amount := propCatalog(t), propAmountOf(t, m.highestSale()+1, 300)
-	money := shared.Money{AmountMinor: amount, Currency: propCurrency(t)}
+	cat, money := m.drawSetList(t)
 	events, err := m.p.SetListPrice(money, m.inputs(cat))
-	var allowed []error
-	if !m.active {
-		allowed = append(allowed, shared.ErrIllegalTransition)
-	}
-	if cat != itemprice.CatalogActive {
-		allowed = append(allowed, itemprice.ErrUnknownCatalogItem)
-	}
-	if amount < 0 {
-		allowed = append(allowed, shared.ErrNegativeAmount)
-	}
-	if money.Currency != cur {
-		allowed = append(allowed, shared.ErrCurrencyMismatch)
-	}
-	if amount > shared.MaxMinor {
-		allowed = append(allowed, shared.ErrValidation)
-	}
+	allowed := m.predictMoney(cat, money)
 	for _, s := range m.sales {
-		if s.price >= amount {
+		if s.price >= money.AmountMinor {
 			allowed = append(allowed, itemprice.ErrSaleNotBelowList)
 		}
 	}
 	if len(allowed) > 0 {
-		propRefused(t, "SetListPrice", err, events, allowed...)
+		m.refused(t, "SetListPrice", err, events, allowed...)
 		return
 	}
 	if err != nil {
-		t.Fatalf("SetListPrice(%d): %v", amount, err)
+		t.Fatalf("SetListPrice(%d): %v", money.AmountMinor, err)
 	}
-	m.list = amount
+	m.list = money.AmountMinor
 	m.settled(t, "SetListPrice", events)
-}
-
-func propCurrency(t *rapid.T) string {
-	if propWild(t) {
-		return "USD"
-	}
-	return cur
 }
 
 func (m *propModel) highestSale() int64 {
@@ -180,37 +205,57 @@ func (m *propModel) liveSales() []propSale {
 	return live
 }
 
-func (m *propModel) schedule(t *rapid.T) {
-	cat := propCatalog(t)
+// drawWindow draws the next window (in the future or open now, touching a live one sometimes) with at most one fault.
+func (m *propModel) drawWindow(t *rapid.T) (itemprice.CatalogState, propSale, shared.Money) {
+	cat, currency := itemprice.CatalogActive, cur
 	m.seq++
-	w := propSale{
-		id:    fmt.Sprintf("sale-%d", m.seq),
-		price: propAmountOf(t, 0, m.list-1),
-	}
+	w := propSale{id: fmt.Sprintf("sale-%d", m.seq), price: rapid.Int64Range(0, max(m.list-1, 0)).Draw(t, "price")}
 	// whole-hour offsets from the clock, so windows start and end exactly on the instants the clock visits
-	w.from = m.now.Add(time.Duration(rapid.IntRange(-3, 5).Draw(t, "fromH")) * time.Hour)
-	w.to = w.from.Add(time.Duration(rapid.IntRange(-1, 6).Draw(t, "durH")) * time.Hour)
-	money := shared.Money{AmountMinor: w.price, Currency: propCurrency(t)}
+	w.from = m.now.Add(hours(rapid.IntRange(-2, 5).Draw(t, "fromH")))
+	live := m.liveSales()
+	if len(live) > 0 && rapid.IntRange(0, 2).Draw(t, "touchLive") == 0 {
+		w.from = rapid.SampledFrom(live).Draw(t, "neighbour").to // touching a live window's end is legal
+	}
+	w.to = w.from.Add(hours(rapid.IntRange(1, 6).Draw(t, "durH")))
+	switch propFault(t, "catalog", "negative", "currency", "overMax", "emptyWindow", "ended", "notBelow", "overlap") {
+	case "catalog":
+		cat = propBadCatalog(t)
+	case "negative":
+		w.price = -rapid.Int64Range(1, 1000).Draw(t, "negative")
+	case "currency":
+		currency = "USD"
+	case "overMax":
+		w.price = shared.MaxMinor + 1
+	case "emptyWindow":
+		w.to = w.from.Add(-hours(rapid.IntRange(0, 1).Draw(t, "backH")))
+	case "ended": // ending exactly now is already ended
+		w.to = m.now.Add(-hours(rapid.IntRange(0, 2).Draw(t, "agoH")))
+		w.from = w.to.Add(-time.Hour)
+	case "notBelow": // equal to the list price is the boundary
+		w.price = m.list + rapid.Int64Range(0, 1).Draw(t, "aboveBy")
+	case "overlap": // starting inside a live window
+		if len(live) > 0 {
+			o := rapid.SampledFrom(live).Draw(t, "overlapped")
+			w.from = o.to.Add(-hours(rapid.IntRange(1, int(o.to.Sub(o.from)/time.Hour)).Draw(t, "intoH")))
+			w.to = w.from.Add(time.Hour)
+		}
+	}
+	return cat, w, shared.Money{AmountMinor: w.price, Currency: currency}
+}
+
+func (m *propModel) schedule(t *rapid.T) {
+	cat, w, money := m.drawWindow(t)
 	events, err := m.p.ScheduleSale(itemprice.SaleWindow{SaleID: w.id, Price: money, From: w.from, To: w.to}, m.inputs(cat))
 	live := m.liveSales()
-	var allowed []error
-	if !m.active {
-		allowed = append(allowed, shared.ErrIllegalTransition)
-	}
-	if cat != itemprice.CatalogActive {
-		allowed = append(allowed, itemprice.ErrUnknownCatalogItem)
-	}
-	if w.price < 0 {
-		allowed = append(allowed, shared.ErrNegativeAmount)
-	}
-	if money.Currency != cur {
-		allowed = append(allowed, shared.ErrCurrencyMismatch)
-	}
-	if w.price > shared.MaxMinor || !w.to.After(w.from) || !w.to.After(m.now) || len(live) >= itemprice.MaxSales {
+	allowed := m.predictMoney(cat, money)
+	if !w.to.After(w.from) || !w.to.After(m.now) {
 		allowed = append(allowed, shared.ErrValidation)
 	}
 	if w.price >= m.list {
 		allowed = append(allowed, itemprice.ErrSaleNotBelowList)
+	}
+	if len(live) >= itemprice.MaxSales {
+		allowed = append(allowed, shared.ErrValidation)
 	}
 	for _, o := range live {
 		if w.from.Before(o.to) && o.from.Before(w.to) {
@@ -218,7 +263,7 @@ func (m *propModel) schedule(t *rapid.T) {
 		}
 	}
 	if len(allowed) > 0 {
-		propRefused(t, "ScheduleSale", err, events, allowed...)
+		m.refused(t, "ScheduleSale", err, events, allowed...)
 		return
 	}
 	if err != nil {
@@ -239,9 +284,9 @@ func (m *propModel) cancel(t *rapid.T) {
 	i := slices.IndexFunc(m.sales, func(s propSale) bool { return s.id == id })
 	switch {
 	case !m.active:
-		propRefused(t, "CancelSale", err, events, shared.ErrIllegalTransition)
+		m.refused(t, "CancelSale", err, events, shared.ErrIllegalTransition)
 	case i < 0:
-		propRefused(t, "CancelSale", err, events, itemprice.ErrUnknownSale)
+		m.refused(t, "CancelSale", err, events, itemprice.ErrUnknownSale)
 	default:
 		if err != nil {
 			t.Fatalf("CancelSale(%s): %v", id, err)
@@ -254,9 +299,13 @@ func (m *propModel) cancel(t *rapid.T) {
 // reevaluate is the boundary policy: it publishes at most once per instant, so running it again for the same
 // instant raises nothing.
 func (m *propModel) reevaluate(t *rapid.T) {
+	// the policy runs when a boundary is due: in half the runs the clock first moves to the model's next boundary
+	if b := m.wantBoundary(); b.After(m.now) && rapid.Bool().Draw(t, "toBoundary") {
+		m.now = b
+	}
 	events, err := m.p.Reevaluate(m.now)
 	if !m.active {
-		propRefused(t, "Reevaluate", err, events, shared.ErrIllegalTransition)
+		m.refused(t, "Reevaluate", err, events, shared.ErrIllegalTransition)
 		return
 	}
 	if err != nil {
@@ -271,21 +320,22 @@ func (m *propModel) reevaluate(t *rapid.T) {
 }
 
 func (m *propModel) withdraw(t *rapid.T) {
-	if rapid.IntRange(0, 5).Draw(t, "dice") != 0 && m.active { // withdrawal ends the interesting part of a run
+	if rapid.IntRange(0, 39).Draw(t, "dice") != 0 && m.active { // withdrawal ends the interesting part of a run
 		return
 	}
 	events, err := m.p.WithdrawPrice(m.now)
 	if !m.active {
-		propRefused(t, "WithdrawPrice", err, events, shared.ErrIllegalTransition)
+		m.refused(t, "WithdrawPrice", err, events, shared.ErrIllegalTransition)
 		return
 	}
 	m.version++
 	m.evaluated = m.now
 	m.active = false
-	ev, ok := events[0].(itemprice.ItemPriceWithdrawn)
-	if err != nil || len(events) != 1 || !ok || ev.AggregateVersion() != m.version || ev.SubjectID() != string(m.p.ID()) {
-		t.Fatalf("WithdrawPrice: events=%+v err=%v, want one ItemPriceWithdrawn at version %d", events, err, m.version)
+	want := []shared.Event{itemprice.ItemPriceWithdrawn{Header: shared.Header{Version: m.version, At: m.now}, CatalogItemID: propItemID}}
+	if err != nil || !reflect.DeepEqual(events, want) {
+		t.Fatalf("WithdrawPrice: events=%+v err=%v, want %+v", events, err, want)
 	}
+	m.cov.ran("ok:WithdrawPrice")
 }
 
 func (m *propModel) wantBoundary() time.Time {
@@ -337,30 +387,70 @@ func (m *propModel) check(t *rapid.T) {
 	}
 }
 
-// TestItemPriceFollowsItsModel runs random command sequences (list price changes, sale windows scheduled in the
-// past, present and future, cancellations, boundary re-evaluations, withdrawal, with the clock moving forward)
-// against the oracle above.
-func TestItemPriceFollowsItsModel(t *testing.T) {
+// state names the model state for the coverage twin: withdrawn, on sale (a live window wins) or at the list price.
+func (m *propModel) state() string {
+	switch {
+	case !m.active:
+		return "WITHDRAWN"
+	case m.wantView().EffectiveMinor < m.list:
+		return "ON_SALE"
+	default:
+		return "AT_LIST"
+	}
+}
+
+// runItemPriceModel runs random command sequences (list price changes, sale windows scheduled in the past, present
+// and future, cancellations, boundary re-evaluations, withdrawal, with the clock moving forward) against the oracle
+// above. Illegal commands (any command on a withdrawn price, an unknown sale, a discontinued item, a sale not below
+// the list, overlapping windows, foreign currency, negative or oversized amounts) are drawn on purpose: each must be
+// refused with its documented error and leave the aggregate as the model holds it (checked after every step).
+func runItemPriceModel(t *testing.T, cov *modelCoverage) {
 	rapid.Check(t, func(t *rapid.T) {
 		now := time.Date(2026, 10, 24, 9, 0, 0, 0, time.UTC)
-		list := rapid.OneOf(rapid.Int64Range(1, 300), rapid.Int64Range(0, 300)).Draw(t, "initialList")
-		p, events, err := itemprice.Create("sku-1", shared.Money{AmountMinor: list, Currency: cur}, itemprice.Inputs{Currency: cur, Catalog: itemprice.CatalogActive, Now: now})
+		list := rapid.Int64Range(1, 300).Draw(t, "initialList")
+		if rapid.IntRange(0, 4).Draw(t, "freeItem") == 0 {
+			list = 0 // a free item raises no event on Create (Observation in PBT.md)
+		}
+		p, events, err := itemprice.Create(propItemID, shared.Money{AmountMinor: list, Currency: cur}, itemprice.Inputs{Currency: cur, Catalog: itemprice.CatalogActive, Now: now})
 		if err != nil {
 			t.Fatal(err)
 		}
-		m := &propModel{p: p, now: now, active: true, list: list}
+		m := &propModel{p: p, now: now, active: true, list: list, cov: cov}
 		m.settled(t, "Create", events)
 		m.check(t)
-		t.Repeat(map[string]func(*rapid.T){
+		cov.repeat(t, map[string]func(*rapid.T){
 			"advance": m.advance, "setList": m.setList, "schedule": m.schedule, "cancel": m.cancel,
-			"reevaluate": m.reevaluate, "withdraw": m.withdraw, "": m.check,
-		})
+			"reevaluate": m.reevaluate, "withdraw": m.withdraw,
+		}, m.check, m.state)
 	})
 }
 
-// TestScheduleSaleHoldsAtMostMaxSalesLiveWindows: after MaxSales back-to-back windows, one more is refused whatever
+// TestItemPriceFollowsItsModelProp is the model-based test of the ItemPrice aggregate.
+func TestItemPriceFollowsItsModelProp(t *testing.T) { runItemPriceModel(t, nil) }
+
+// TestItemPriceModelPropCoverage: at rapid's default 100 checks the generator runs every command, reaches every
+// state, gets every command accepted with and without an event, and draws every documented refusal.
+func TestItemPriceModelPropCoverage(t *testing.T) {
+	cov := newModelCoverage()
+	runItemPriceModel(t, cov)
+	illegal, unknownCatalog := shared.ErrIllegalTransition.Error(), itemprice.ErrUnknownCatalogItem.Error()
+	cov.require(t, []string{
+		"event:Create", "quiet:Create",
+		"event:SetListPrice", "quiet:SetListPrice", "event:ScheduleSale", "quiet:ScheduleSale",
+		"event:CancelSale", "quiet:CancelSale", "event:Reevaluate", "quiet:Reevaluate", "ok:WithdrawPrice",
+		"refused:SetListPrice:" + illegal, "refused:SetListPrice:" + unknownCatalog,
+		"refused:SetListPrice:" + shared.ErrNegativeAmount.Error(), "refused:SetListPrice:" + shared.ErrCurrencyMismatch.Error(),
+		"refused:SetListPrice:" + shared.ErrValidation.Error(), "refused:SetListPrice:" + itemprice.ErrSaleNotBelowList.Error(),
+		"refused:ScheduleSale:" + illegal, "refused:ScheduleSale:" + unknownCatalog, "refused:ScheduleSale:" + shared.ErrValidation.Error(),
+		"refused:ScheduleSale:" + itemprice.ErrSaleNotBelowList.Error(), "refused:ScheduleSale:" + itemprice.ErrOverlappingSaleWindow.Error(),
+		"refused:CancelSale:" + illegal, "refused:CancelSale:" + itemprice.ErrUnknownSale.Error(),
+		"refused:Reevaluate:" + illegal, "refused:WithdrawPrice:" + illegal,
+	}, []string{"AT_LIST", "ON_SALE", "WITHDRAWN"})
+}
+
+// TestScheduleSaleHoldsAtMostMaxSalesLiveWindowsProp: after MaxSales back-to-back windows, one more is refused whatever
 // its position; once the clock passes the first ones they stop counting and the item accepts new windows again.
-func TestScheduleSaleHoldsAtMostMaxSalesLiveWindows(t *testing.T) {
+func TestScheduleSaleHoldsAtMostMaxSalesLiveWindowsProp(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		now := time.Date(2026, 10, 24, 9, 0, 0, 0, time.UTC)
 		in := itemprice.Inputs{Currency: cur, Catalog: itemprice.CatalogActive, Now: now}

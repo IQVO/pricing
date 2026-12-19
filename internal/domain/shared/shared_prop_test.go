@@ -27,9 +27,9 @@ func propAnyString() *rapid.Generator[string] {
 	)
 }
 
-// TestValidIDMatchesItsDocumentedGrammar: ValidID accepts exactly 1..64 characters of A-Za-z0-9._:- starting with a
+// TestValidIDMatchesItsDocumentedGrammarProp: ValidID accepts exactly 1..64 characters of A-Za-z0-9._:- starting with a
 // letter or digit.
-func TestValidIDMatchesItsDocumentedGrammar(t *testing.T) {
+func TestValidIDMatchesItsDocumentedGrammarProp(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		s := propAnyString().Draw(t, "s")
 		if got, want := shared.ValidID(s), propIDPattern.MatchString(s); got != want {
@@ -38,8 +38,8 @@ func TestValidIDMatchesItsDocumentedGrammar(t *testing.T) {
 	})
 }
 
-// TestValidCurrencyMatchesItsDocumentedGrammar: exactly three upper-case ASCII letters.
-func TestValidCurrencyMatchesItsDocumentedGrammar(t *testing.T) {
+// TestValidCurrencyMatchesItsDocumentedGrammarProp: exactly three upper-case ASCII letters.
+func TestValidCurrencyMatchesItsDocumentedGrammarProp(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		s := propAnyString().Draw(t, "s")
 		if got, want := shared.ValidCurrency(s), propCurrencyPattern.MatchString(s); got != want {
@@ -48,9 +48,9 @@ func TestValidCurrencyMatchesItsDocumentedGrammar(t *testing.T) {
 	})
 }
 
-// TestMoneyCheckClassifiesEveryAmount: Check names a negative amount first, then a foreign currency, then an amount
+// TestMoneyCheckClassifiesEveryAmountProp: Check names a negative amount first, then a foreign currency, then an amount
 // above MaxMinor, and accepts exactly 0..MaxMinor in the configured currency (no int64 edge slips through).
-func TestMoneyCheckClassifiesEveryAmount(t *testing.T) {
+func TestMoneyCheckClassifiesEveryAmountProp(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		amount := rapid.OneOf(
 			rapid.Int64(),
@@ -80,9 +80,9 @@ func TestMoneyCheckClassifiesEveryAmount(t *testing.T) {
 	})
 }
 
-// TestUTCNormalisesToTheStoredInstant: UTC is idempotent, lands in UTC at microsecond precision, never moves the
+// TestUTCNormalisesToTheStoredInstantProp: UTC is idempotent, lands in UTC at microsecond precision, never moves the
 // instant forward or by a microsecond or more, and keeps the zero time zero.
-func TestUTCNormalisesToTheStoredInstant(t *testing.T) {
+func TestUTCNormalisesToTheStoredInstantProp(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		sec := rapid.Int64Range(-62135596800, 253402300799).Draw(t, "sec")
 		nsec := rapid.Int64Range(0, 999999999).Draw(t, "nsec")
@@ -107,9 +107,9 @@ func TestUTCNormalisesToTheStoredInstant(t *testing.T) {
 	})
 }
 
-// TestTierValidIsExactlyTheFiveNames: Valid holds for the five documented tiers only, and Tiers lists the four
+// TestTierValidIsExactlyTheFiveNamesProp: Valid holds for the five documented tiers only, and Tiers lists the four
 // classic ones (never CONSOLIDATED) without duplicates.
-func TestTierValidIsExactlyTheFiveNames(t *testing.T) {
+func TestTierValidIsExactlyTheFiveNamesProp(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		s := rapid.OneOf(rapid.String(), rapid.SampledFrom([]string{"SAME_DAY", "NEXT_DAY", "TWO_DAY", "STANDARD", "CONSOLIDATED", "standard", "STANDARD "})).Draw(t, "tier")
 		want := s == "SAME_DAY" || s == "NEXT_DAY" || s == "TWO_DAY" || s == "STANDARD" || s == "CONSOLIDATED"

@@ -61,10 +61,10 @@ func propRefusedFor(err error, want []error) bool {
 	return false
 }
 
-// TestPublishAcceptsExactlyTheWellFormedDisjointBands: a table is published iff every band is a valid ascending
+// TestPublishAcceptsExactlyTheWellFormedDisjointBandsProp: a table is published iff every band is a valid ascending
 // prefix pair with a rate in 0..10000 and no two bands share a prefix; the published bands are the input sorted,
 // RateFor agrees with a linear scan for every prefix, and the table survives Snapshot/Restore unchanged.
-func TestPublishAcceptsExactlyTheWellFormedDisjointBands(t *testing.T) {
+func TestPublishAcceptsExactlyTheWellFormedDisjointBandsProp(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		bands := rapid.SliceOfN(propBand(), 0, 6).Draw(t, "bands")
 		in := slices.Clone(bands)
@@ -118,9 +118,9 @@ func compareStr(a, b string) int {
 	return 0
 }
 
-// TestPublishVersionMustStrictlyIncrease: for a valid table, version v over the current c is accepted iff
+// TestPublishVersionMustStrictlyIncreaseProp: for a valid table, version v over the current c is accepted iff
 // 1 <= v <= MaxInt32 and v > c, and an out-of-range version is a validation error, a stale one non-increasing.
-func TestPublishVersionMustStrictlyIncrease(t *testing.T) {
+func TestPublishVersionMustStrictlyIncreaseProp(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		v := rapid.OneOf(rapid.Int64Range(-1, 5), rapid.SampledFrom([]int64{shared.MaxInt32, shared.MaxInt32 + 1})).Draw(t, "version")
 		cur := rapid.Int64Range(0, 5).Draw(t, "current")
@@ -142,8 +142,8 @@ func TestPublishVersionMustStrictlyIncrease(t *testing.T) {
 	})
 }
 
-// TestValidPrefixIsThreeUpperCaseLettersOrDigits checks the prefix grammar on arbitrary strings.
-func TestValidPrefixIsThreeUpperCaseLettersOrDigits(t *testing.T) {
+// TestValidPrefixIsThreeUpperCaseLettersOrDigitsProp checks the prefix grammar on arbitrary strings.
+func TestValidPrefixIsThreeUpperCaseLettersOrDigitsProp(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		s := rapid.OneOf(rapid.String(), rapid.StringMatching(`[0-9A-Za-z]{0,4}`)).Draw(t, "s")
 		want := len(s) == 3
