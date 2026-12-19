@@ -56,11 +56,11 @@ func propWantCharge(declared *schedule.TierCharge, goods int64) int64 {
 	return 0
 }
 
-// TestChargeForIsTheTierChargeOrFreeOverThreshold: for every tier and goods amount the charge is the tier's charge,
+// TestChargeForIsTheTierChargeOrFreeOverThresholdProp: for every tier and goods amount the charge is the tier's charge,
 // or zero once the goods reach a declared free-over threshold; it is always in the schedule currency, never
 // negative, and never grows when the goods grow (more goods can only make delivery cheaper). CONSOLIDATED without a
 // declared charge is free, an unknown tier is refused.
-func TestChargeForIsTheTierChargeOrFreeOverThreshold(t *testing.T) {
+func TestChargeForIsTheTierChargeOrFreeOverThresholdProp(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		tiers := propTiers(t)
 		s, _, err := schedule.Publish("sch-1", 1, tiers, 0, cur, t0)
@@ -93,8 +93,8 @@ func TestChargeForIsTheTierChargeOrFreeOverThreshold(t *testing.T) {
 	})
 }
 
-// TestPublishRefusesAnIncompleteSchedule: dropping a classic tier is ErrIncompleteChargeSchedule.
-func TestPublishRefusesAnIncompleteSchedule(t *testing.T) {
+// TestPublishRefusesAnIncompleteScheduleProp: dropping a classic tier is ErrIncompleteChargeSchedule.
+func TestPublishRefusesAnIncompleteScheduleProp(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		tiers := propTiers(t)
 		drop := rapid.IntRange(0, 3).Draw(t, "drop")
@@ -105,8 +105,8 @@ func TestPublishRefusesAnIncompleteSchedule(t *testing.T) {
 	})
 }
 
-// TestPublishRefusesADuplicateTier: naming a tier twice is a validation error.
-func TestPublishRefusesADuplicateTier(t *testing.T) {
+// TestPublishRefusesADuplicateTierProp: naming a tier twice is a validation error.
+func TestPublishRefusesADuplicateTierProp(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		tiers := propTiers(t)
 		tiers = append(tiers, tiers[rapid.IntRange(0, len(tiers)-1).Draw(t, "dup")])
@@ -116,9 +116,9 @@ func TestPublishRefusesADuplicateTier(t *testing.T) {
 	})
 }
 
-// TestPublishedScheduleKeepsSpeedOrderAndRoundTrips: the four classic tiers come out in speed order and the
+// TestPublishedScheduleKeepsSpeedOrderAndRoundTripsProp: the four classic tiers come out in speed order and the
 // schedule survives Snapshot/Restore unchanged.
-func TestPublishedScheduleKeepsSpeedOrderAndRoundTrips(t *testing.T) {
+func TestPublishedScheduleKeepsSpeedOrderAndRoundTripsProp(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		s, _, err := schedule.Publish("sch-1", 1, propTiers(t), 0, cur, t0)
 		if err != nil {
