@@ -95,3 +95,5 @@ renamed with a `Prop` suffix; no property changed.
 - **`Reevaluate` / any accepted command bumps the aggregate version even when it raises no event** (a repeated `Reevaluate` for the same instant raises nothing but still moves the version by one). The model asserts exactly that.
 - **Kafka consumer:** with never-failing fakes every offer-availability outcome is nil or the poison classification (`ErrPoison`); no retryable error is reachable from message content.
 - **MCP / A2A:** both read surfaces answer any identifier or argument bytes with a structured refusal (`validation-failed` / `not-found`, 400 / 404); no 500 is reachable from client input with healthy dependencies.
+
+- cloudevents.Decode tolerates member order and numbers beyond float64 inside `data` (harness-template decision 0003): the SDK failed the envelope, dropped the members after `data` or cut `data` short, so a valid event was rejected as not-a-CloudEvent. `cloudevents_order_test.go` pins it.
