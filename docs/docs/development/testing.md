@@ -104,6 +104,18 @@ surviving mutants are equivalent and listed in `MUTATION.md`.
 every directory under `internal/domain/` (so a new domain package is gated as
 soon as it exists); `make mutation-full` runs `./internal/domain` in one go.
 
+## Model-based tests
+
+`PBT.md` (section "Model-based coverage") classifies every domain package and lists its property tests, following
+the fleet rule `.claude/rules/fleet/property-and-fuzz-testing.md`. The model-based rapid tests (`TestQuoteModelProp`,
+`TestItemPriceFollowsItsModelProp`, `TestChargeScheduleChainModelProp`, `TestTaxTableChainModelProp`,
+`TestIdempotencyKeyReplayModelProp`, `TestPricingServiceModelProp`) each run random command sequences against an
+independent model and check every return, error, event and invariant, with a `...Coverage` twin that fails when an
+action never ran. `make prop` runs every property test at 1000 checks per property (only the packages that import
+rapid). These tests are what the per-PR mutation job measures: `make mutation` and CI's `mutation-fast` run gremlins
+once per package of the Makefile's `MUTATION_FAST_PKG` (`./internal/domain/*/`, every domain package); `MUTATION.md`
+records the per-package numbers.
+
 ## Make targets
 
 | Target | What it runs |
