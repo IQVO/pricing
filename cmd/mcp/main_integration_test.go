@@ -215,11 +215,13 @@ func TestMCPBinaryOnRealPostgres(t *testing.T) {
 	}
 	item := call("get_item_price", map[string]any{"catalogItemId": "sku-1"})
 	got, _ := item.StructuredContent.(map[string]any)
+	got = plainJSON(got) // numbers as float64 (go-sdk 1.9)
 	if item.IsError || got["state"] != "ACTIVE" || amountMinor(got, "listPrice") != float64(1000) || amountMinor(got, "effectivePrice") != float64(800) {
 		t.Fatalf("get_item_price = %v (isError=%v)", item.StructuredContent, item.IsError)
 	}
 	quote := call("get_price_quote", map[string]any{"quoteId": quoteID})
 	q, _ := quote.StructuredContent.(map[string]any)
+	q = plainJSON(q) // numbers as float64 (go-sdk 1.9)
 	if quote.IsError || q["state"] != "ISSUED" || q["quoteId"] != quoteID || q["cartId"] != "cart-1" {
 		t.Fatalf("get_price_quote = %v (isError=%v)", quote.StructuredContent, quote.IsError)
 	}

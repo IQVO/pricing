@@ -105,6 +105,7 @@ not-ready; waiting for traffic to drain`. Warnings and errors worth alerting on:
 | `outbox relay pass failed` | ERROR | A relay pass failed; rows stay unpublished and retry after the interval |
 | `outbox relay: row reached the attempt cap and is excluded from future claims; re-arm it with attempts = 0 after fixing the cause` | ERROR | A poison outbox row was parked |
 | `outbox relay stopped` / `consumer stopped` | ERROR | The worker returned; the process exits non-zero |
+| `consumed topics do not exist yet; the consumer group has not joined` | INFO | The consumer waits for its topic before joining its group (ADR 0012); fields `missing_topics`, `error`; at most every ~10 s |
 | `<consumer> handling failed; retrying the same message` | ERROR | Transient consumer failure, with `attempt` and `retry_in` |
 | `<consumer> handling failed after the maximum attempts; dead-lettering the message` | ERROR | Five attempts used |
 | `<consumer> message can never be applied; dead-lettering it without retry` | ERROR | Poison payload |

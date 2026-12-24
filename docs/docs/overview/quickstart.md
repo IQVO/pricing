@@ -30,7 +30,7 @@ serialise, with illustrative values.
 | lefthook | optional | `lefthook install` wires `fmt-check vet lint` at pre-commit and `make check` at pre-push |
 
 The fleet runs **one** Kafka broker, reachable at `localhost:9092` from the
-kind cluster's external access; the docker-compose Kafka is retired and this
+k3s cluster's external access; the docker-compose Kafka is retired and this
 repository ships no compose file. The service needs Postgres **and** Kafka to
 boot and to be ready: there is no in-memory or permissive mode.
 
@@ -66,7 +66,7 @@ Start a throwaway database and point the service at your Kafka. The service
 never creates topics through an admin API: the broker auto-creates
 `retailnetwork.pricing.events` and `retailnetwork.pricing.analytics` on the
 relay's first write, and the consumed `retailnetwork.offer-availability.events`
-exists once its producer published.
+exists once its producer published (the consumer waits for it before joining its group, ADR 0012).
 
 ```bash
 docker run -d --rm --name pricing-pg -e POSTGRES_PASSWORD=pw -e POSTGRES_DB=pricing \

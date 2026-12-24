@@ -19,7 +19,7 @@ available before it. `make help` lists them all.
 | Unit, adapters | `internal/adapters/**/**_test.go`, `cmd/api/*_test.go`, `cmd/a2a/*_test.go` | HTTP routes and problem mapping (`httptest`), idempotency, readiness gate, consumer loop (retry, dead letter, tracing), CloudEvents encoder against golden files, outbox relay, telemetry, boot configuration, A2A skills and card | `make test` |
 | Godog features (BDD) | `features/*.feature`, wiring in `internal/bdd/` | Behaviour through the real HTTP router on in-memory doubles | `make bdd` |
 | Repository contract | `internal/adapters/outbound/repocontract/` | One suite run against both the in-memory store (`memory_test.go`) and Postgres (`repositories_integration_test.go`), so the doubles cannot drift from the real repositories | `make test`, `make integration` |
-| Integration | 9 files tagged `integration` | Real Postgres and Kafka through testcontainers: repositories, migrations, outbox claim and relay, outbox trace headers, `cmd/api` wiring, readiness, an end-to-end test, and `cmd/a2a` on real Postgres | `make integration` |
+| Integration | 9 files tagged `integration` | Real Postgres and Kafka through testcontainers: repositories, migrations, outbox claim and relay, outbox trace headers, `cmd/api` wiring, readiness, an end-to-end test, and `cmd/a2a` on real Postgres, and the topic wait of ADR 0012 (`internal/adapters/inbound/kafka/topic_wait_integration_test.go`: the offer-availability consumer started before its topic exists, on a broker with auto-creation off) | `make integration` |
 | Fitness (architecture) | `internal/architecture/` | Structural rules as executable tests, below | `make arch-test` |
 | Mutation | `.gremlins.yaml`, `make mutation` | Tests assert rather than merely execute, on `internal/domain/*` | `make mutation` |
 
@@ -103,6 +103,18 @@ surviving mutants are equivalent and listed in `MUTATION.md`.
 `make mutation` loops gremlins over
 every directory under `internal/domain/` (so a new domain package is gated as
 soon as it exists); `make mutation-full` runs `./internal/domain` in one go.
+
+## Model-based tests
+
+`PBT.md` (section "Model-based coverage") classifies every domain package and lists its property tests, following
+the fleet rule `.claude/rules/fleet/property-and-fuzz-testing.md`. The model-based rapid tests (`TestQuoteModelProp`,
+`TestItemPriceFollowsItsModelProp`, `TestChargeScheduleChainModelProp`, `TestTaxTableChainModelProp`,
+`TestIdempotencyKeyReplayModelProp`, `TestPricingServiceModelProp`) each run random command sequences against an
+independent model and check every return, error, event and invariant, with a `...Coverage` twin that fails when an
+action never ran. `make prop` runs every property test at 1000 checks per property (only the packages that import
+rapid). These tests are what the per-PR mutation job measures: `make mutation` and CI's `mutation-fast` run gremlins
+once per package of the Makefile's `MUTATION_FAST_PKG` (`./internal/domain/*/`, every domain package); `MUTATION.md`
+records the per-package numbers.
 
 ## Make targets
 

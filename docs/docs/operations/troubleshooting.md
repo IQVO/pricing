@@ -33,6 +33,7 @@ See the [Runbook](/docs/operations/runbook) for the procedures and
 | `/readyz` is `503` with body `{"status":"not_ready"}` | Shutdown has started: the drain gate flipped | Pod is `Terminating` | Expected during a rollout; the pod stays live until the drain delay passes |
 | `/readyz` is `503 dependency-unavailable` (problem detail `not ready: kafka` or `not ready: postgres`), `/healthz` is `200` | The named dependency does not answer within 2 s (verdict cached 3 s) | The WARN log `readiness: dependency is not ready` (`dependency`, `error`) carries the cause | Restore the dependency; the pod stays up and live and becomes ready on its own |
 | Pod restarts with `<worker> stopped unexpectedly: exiting so the orchestrator restarts the service` | The relay, the consumer or the policy loop returned on its own, usually a lost broker after 10 consecutive fetch failures | `--previous` logs, the worker name, the preceding ERROR | Fix Kafka connectivity; the restart is deliberate |
+| No item ever becomes priceable; INFO `consumed topics do not exist yet; the consumer group has not joined` (`missing_topics`, about every 10 s) | `retailnetwork.offer-availability.events` has no leader yet: the consumer waits (backoff to 5 s, no limit) and has deliberately not joined its group, because a join against a missing topic is never rebalanced (ADR 0012) | `missing_topics` in the log line; `kafka-topics --list` on the broker | Nothing to do once offer-availability publishes (or the topic is created); never restart to "kick" the consumer |
 | `cmd/a2a` ready while Postgres is down | Its readiness probe is `/healthz`, which checks nothing | A skill call answers a 500 problem | Check Postgres; each skill reports a failure in band |
 
 ## REST problem types
@@ -64,7 +65,7 @@ retrying the identical request with the same key executes the work again
 | 422 | `empty-quote` | A quote request with no lines | Send at least one line |
 | 422 | `no-charge-schedule` / `no-tax-table` | No `CURRENT` schedule or tax table was ever published | Publish one; until then every checkout fails (watch `pricing_quotes_issued_total` by `reason`) |
 | 422 | `negative-amount` | A negative amount | Amounts are zero or more minor units |
-| 422 | `currency-mismatch` | An amount is not in `PRICING_CURRENCY` (the kind cluster configures `USD`) | Send the configured currency |
+| 422 | `currency-mismatch` | An amount is not in `PRICING_CURRENCY` (the k3s cluster configures `USD`) | Send the configured currency |
 | 422 | `validation-failed` | Any other value rule: invalid id (1 to 64 characters of `A-Z a-z 0-9 . _ : -`), quantity outside 1 to 1000, more than 100 lines or 50 groups, a line in no group or in two, a postal prefix that is not 3 upper-case letters or digits, more than 50 sale windows, a window that ends in the past | The `detail` names the rule |
 | 500 | `internal-error` | An unexpected error (never leaks the message; it is logged) | Read the ERROR log line with the same `request_id` |
 

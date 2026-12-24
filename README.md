@@ -118,7 +118,7 @@ Real PostgreSQL and Kafka only (`DATABASE_URL`, `KAFKA_BROKERS` and
 `OFFER_AVAILABILITY_CONSUMER_GROUP` are mandatory; a boot error names the
 missing variable). Migrations run automatically at boot. There is no compose
 file in this repo — point the variables at any Postgres/Kafka (the fleet's
-`warehouse-infra` kind cluster or the integration tests' testcontainers both
+`warehouse-infra` k3s cluster or the integration tests' testcontainers both
 work).
 
 ```sh
@@ -316,7 +316,7 @@ make check-fast  # fmt-check, vet, arch-test (+ tests of changed packages)
 make check       # fmt-check, vet, build, lint, test
 make check-all   # check + coverage (90% gate over domain+application) + arch-test + bdd
 make integration # testcontainers Postgres/Kafka — needs only Docker
-make mutation    # gremlins over ./internal/domain
+make mutation    # gremlins once per ./internal/domain/*/ package (CI mutation-fast)
 make vuln        # govulncheck ./...
 ```
 
@@ -337,7 +337,7 @@ make coverage                              # domain+application coverage, CI gat
 go test -tags=integration ./...            # testcontainers Postgres/Kafka (Docker only)
 go test ./internal/bdd -run TestFeatures -v # godog/BDD over the real HTTP API
 go test ./internal/architecture/... -v     # architecture fitness tests (arch-go)
-gremlins unleash ./internal/domain         # mutation, thresholds in .gremlins.yaml
+gremlins unleash ./internal/domain/<pkg>   # mutation of one package (make mutation loops them), thresholds in .gremlins.yaml
 ```
 
 CI (`.github/workflows/ci.yml`) runs `lint`, `guide-lint`, `complexity`,
