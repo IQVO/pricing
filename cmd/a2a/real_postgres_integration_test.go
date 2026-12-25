@@ -107,7 +107,7 @@ func TestA2AReadSkillsOnRealPostgres(t *testing.T) {
 	}
 	t.Cleanup(closeDeps)
 
-	srv := httptest.NewServer(newRouter(inbounda2a.Handler(inbounda2a.NewExecutor(deps)), inbounda2a.Card(inbounda2a.Config{AgentURL: testAgentURL}), "pricing-a2a-it"))
+	srv := httptest.NewServer(newRouter(inbounda2a.Handler(inbounda2a.NewExecutor(deps)), inbounda2a.Card(inbounda2a.Config{AgentURL: testAgentURL}), slog.New(slog.DiscardHandler), "pricing-a2a-it"))
 	t.Cleanup(srv.Close)
 	client, err := a2aclient.NewFromCard(context.Background(), inbounda2a.Card(inbounda2a.Config{AgentURL: srv.URL + "/a2a", Version: "it"}))
 	if err != nil {

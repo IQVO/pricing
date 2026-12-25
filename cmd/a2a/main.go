@@ -91,7 +91,7 @@ func run(ctx context.Context) error {
 	card := inbounda2a.Card(inbounda2a.Config{AgentURL: cfg.agentURL, Version: serviceVersion(os.Getenv)})
 	srv := &http.Server{
 		Addr:              getenv("A2A_ADDR", ":8093"),
-		Handler:           newRouter(inbounda2a.Handler(executor), card, tel.serviceName),
+		Handler:           newRouter(inbounda2a.Handler(executor), card, logger, tel.serviceName),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	return serve(ctx, logger, srv)

@@ -8,7 +8,7 @@ description: "Metrics, traces, log fields, exporter variables, dashboards and al
 # Observability
 
 Pricing follows the fleet observability standard
-([ADR 0005](/docs/adr/0005-fleet-observability-standard)): JSON logs on stdout
+([ADR 0005](/docs/adr/0005-fleet-observability-standard), extended by [ADR 0013](/docs/adr/0013-fleet-observability-standard-v2)): JSON logs on stdout
 correlated with traces, OTLP/gRPC export of traces and metrics to the
 OpenTelemetry Collector, one business counter and the HTTP RED metrics from
 `otelchi`. Export never blocks: the gRPC exporters connect lazily with no
@@ -17,7 +17,7 @@ nothing else (exporter failures are logged at DEBUG as `opentelemetry error`).
 
 Source: `internal/adapters/outbound/telemetry/` (`telemetry.go`,
 `quote_metrics.go`, `slogotel.go`), `cmd/api/telemetry.go`,
-`cmd/a2a/telemetry.go`, `cmd/mcp/telemetry.go`, `internal/adapters/inbound/requestlog/requestlog.go`.
+`cmd/a2a/telemetry.go`, `cmd/mcp/telemetry.go`, `internal/adapters/httpobs/`.
 
 ## Exporter configuration
 
@@ -57,9 +57,12 @@ counter: those signals are log lines and SQL queries only (see
 
 | Span | Kind | Created by | Notes |
 | --- | --- | --- | --- |
-| server span per request | server | `otelchi.Middleware` in all three routers | Named after the chi route pattern (for example `/item-prices/{catalogItemId}`, via `WithChiRoutes`), so one name per route and not per item id |
+| server span per request | server | `httpobs.UseObservability` in all three routers | Named after the chi route pattern (for example `/item-prices/{catalogItemId}`, via `WithChiRoutes`), so one name per route and not per item id |
 | `<topic> process` | consumer | `Consumer.handleTraced` (`internal/adapters/inbound/kafka/tracing.go`) | Parented to the producer's `traceparent` header when the message carries one, else a new trace. Attributes `messaging.system=kafka`, `messaging.destination.name`, `messaging.operation.name=process`. A returned error is recorded and sets the span status |
-| `a2a.skill <skill>` | internal | `answer` in `internal/adapters/inbound/a2a/skills.go` | Attribute `a2a.skill`; status `Error` when the skill answers a problem |
+| `a2a.skill <skill>` | internal | `answer` in `internal/adapters/inbound/a2a/skills.go` | Attribute `a2a.skill` (`unknown` for an unadvertised id); status `Error` with the problem title |
+| `mcp.tool <name>` | internal | `addTool` in `internal/adapters/inbound/mcp/tools.go` | Status `Error` with the error slug only |
+| `kafka.publish <topic>` | producer | the relay sink and the dead-letter publish | Parented to the message's stored `traceparent`; headers are published unchanged |
+| Postgres query and pool spans | client | `otelpgx` on every pool | Child spans only; statement text, never bound values. Pool statistics are exported as `pgxpool.*` metrics |
 
 The trace continues across Kafka: when a use case appends events, the outbox
 repository injects the active span context into each row's headers
@@ -74,7 +77,7 @@ Logs are JSON from `log/slog` on stdout; `LOG_LEVEL` sets the level. A record
 written with a span-carrying context (the `*Context` slog variants) also carries
 `trace_id` and `span_id` (`telemetry.WithTraceContext`).
 
-Access log (`requestlog.RequestLogger`, `cmd/api` and `cmd/mcp`), message `http request`:
+Access log (`httpobs.RequestLogger`, all three binaries), message `http request`:
 
 | Field | Meaning |
 | --- | --- |

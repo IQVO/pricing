@@ -36,7 +36,10 @@ const (
 
 // writeDLQ publishes msg, retrying (bounded) while the auto-created DLQ topic
 // has no leader yet. Any other error, or exhausting the budget, is returned.
-func writeDLQ(ctx context.Context, w DeadLetterWriter, msg kafkago.Message) error {
+func writeDLQ(ctx context.Context, w DeadLetterWriter, msg kafkago.Message) (retErr error) {
+	ctx, span := startDLQSpan(ctx, msg)
+	defer func() { endSpan(span, retErr) }()
+
 	var err error
 	for attempt := 0; attempt < dlqTopicReadyAttempts; attempt++ {
 		if err = w.WriteMessages(ctx, msg); err == nil || !isTopicNotReady(err) {

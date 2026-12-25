@@ -333,6 +333,14 @@ if grep -q 'component: mcp' <<<"$default_render"; then fail "an mcp resource ren
 if grep -q 'component: mcp' <<<"$(helm template "$release" "$chart_dir" "${base[@]}" --set mcp.route.enabled=true)"; then fail "the mcp route rendered without mcp.enabled"; fi
 if grep -q 'kind: HTTPRoute' <<<"$(helm template "$release" "$chart_dir" "${base[@]}" --set mcp.enabled=true)"; then fail "the mcp route must be off unless mcp.route.enabled"; fi
 
+# Observability standard v2 (ADR 0013): EVERY component renders the whole telemetry env.
+for comp in mcp a2a; do
+  comp_dep="$(helm template "$release" "$chart_dir" "${base[@]}" --set "$comp.enabled=true" --show-only "templates/$comp-deployment.yaml")"
+  [[ "$(env_value "$comp_dep" OTEL_EXPORTER_OTLP_ENDPOINT)" == "$otel_endpoint" ]] || fail "the $comp Deployment does not render OTEL_EXPORTER_OTLP_ENDPOINT"
+  [[ "$(env_value "$comp_dep" SERVICE_VERSION)" == "0.1.0" ]] || fail "the $comp Deployment does not render SERVICE_VERSION"
+  [[ "$(env_value "$comp_dep" ENVIRONMENT)" == "production" ]] || fail "the $comp Deployment does not render ENVIRONMENT"
+done
+
 # The full render (ct lint's all-components values file) carries every optional
 # template together: the api, the a2a agent AND the mcp server, one Deployment and
 # one Service each.
