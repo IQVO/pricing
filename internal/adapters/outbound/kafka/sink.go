@@ -2,7 +2,10 @@ package kafka
 
 import (
 	"context"
+	"errors"
 	"fmt"
+
+	"github.com/IQVO/pricing/internal/application/errdesc"
 
 	kafkago "github.com/segmentio/kafka-go"
 	"go.opentelemetry.io/otel/codes"
@@ -40,8 +43,8 @@ func (s Sink) Send(ctx context.Context, msgs ...outbox.Message) error {
 	}
 	if err := s.W.WriteMessages(ctx, out...); err != nil {
 		for _, span := range spans {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, err.Error())
+			span.RecordError(errors.New(errdesc.Safe(err)))
+			span.SetStatus(codes.Error, errdesc.Safe(err))
 		}
 		return fmt.Errorf("write %d messages to kafka: %w", len(out), err)
 	}

@@ -86,3 +86,9 @@ func bareURL(raw string) string {
 	u.RawQuery, u.Fragment, u.User = "", "", nil
 	return u.String()
 }
+
+var lineBreaks = strings.NewReplacer("\r", "", "\n", "")
+
+// Log is Safe on one line, for a log attribute: CR and LF are removed so an
+// error's text cannot start a forged log line.
+func Log(err error) string { return lineBreaks.Replace(Safe(err)) }
