@@ -42,6 +42,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/IQVO/pricing/internal/application/errdesc"
+
 	inbounda2a "github.com/IQVO/pricing/internal/adapters/inbound/a2a"
 	"github.com/IQVO/pricing/internal/adapters/outbound/clock"
 	"github.com/IQVO/pricing/internal/adapters/outbound/postgres"
@@ -54,7 +56,7 @@ const shutdownTimeout = 10 * time.Second
 
 func main() {
 	if err := run(context.Background()); err != nil {
-		slog.Error("a2a agent exited with error", "error", err)
+		slog.Error("a2a agent exited with error", "error", errdesc.Log(err))
 		os.Exit(1)
 	}
 }

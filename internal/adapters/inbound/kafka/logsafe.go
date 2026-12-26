@@ -20,5 +20,5 @@ func sanitizeErr(err error) string {
 	if err == nil {
 		return ""
 	}
-	return sanitizeLog(errdesc.Safe(err))
+	return errdesc.Log(err)
 }
