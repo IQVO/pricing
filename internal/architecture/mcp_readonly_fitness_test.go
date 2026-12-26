@@ -91,7 +91,7 @@ func TestMCPSensorsBite(t *testing.T) {
 		m + "/internal/adapters/outbound/postgres":  "",
 		m + "/internal/adapters/outbound/clock":     "",
 		m + "/internal/adapters/outbound/telemetry": "",
-		m + "/internal/adapters/inbound/requestlog": "",
+		m + "/internal/adapters/httpobs":            "",
 	} {
 		if got := forbiddenForMCPBinary(imp); got != want {
 			t.Fatalf("forbiddenForMCPBinary(%s) = %q, want %q", imp, got, want)

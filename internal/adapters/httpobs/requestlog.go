@@ -1,9 +1,8 @@
-// Package requestlog is the access-log middleware shared by every chi router of
-// this service (the REST adapter and cmd/mcp). It lives in its own package
-// because the MCP binary may not import the REST adapter
-// (internal/architecture's TestMCPServerIsReadOnly) yet must log requests the
-// same way.
-package requestlog
+// Package httpobs is the standard HTTP observability chain shared by every
+// HTTP composition root (REST, MCP, A2A). It lives outside adapters/inbound
+// because the MCP and A2A binaries may not import the REST adapter
+// (internal/architecture) yet must be observed the same way.
+package httpobs
 
 import (
 	"log/slog"

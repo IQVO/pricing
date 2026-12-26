@@ -50,7 +50,7 @@ internal/
     outbox/                 transactional outbox
     views/                  read views (the local CatalogItemView, ADR 0003)
   adapters/
-    inbound/                http (chi), kafka (the consumer), a2a, mcp, requestlog
+    inbound/                http (chi), kafka (the consumer), a2a, mcp
     outbound/               postgres, kafka, outbox relay, telemetry, clock, ids,
                             memory (test doubles), repocontract
     kafka/cloudevents/      the CloudEvents 1.0 Kafka writer

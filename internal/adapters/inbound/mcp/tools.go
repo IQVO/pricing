@@ -2,8 +2,14 @@ package mcp
 
 import (
 	"context"
+	"errors"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/IQVO/pricing/internal/application/usecases"
 )
@@ -18,6 +24,9 @@ type Deps struct {
 	GetItemPrice  usecases.GetItemPrice
 	GetPriceQuote usecases.GetPriceQuote
 }
+
+// tracerName is the OTel instrumentation scope for MCP tool spans.
+const tracerName = "github.com/IQVO/pricing/internal/adapters/inbound/mcp"
 
 // --- inputs -------------------------------------------------------------------
 
@@ -77,8 +86,16 @@ func addTool[In, Out any](
 	handle func(context.Context, In) (Out, error),
 ) {
 	mcp.AddTool(server, tool, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
+		ctx, span := otel.Tracer(tracerName).Start(ctx, "mcp.tool "+tool.Name,
+			trace.WithAttributes(attribute.String("mcp.tool.name", tool.Name)))
+		defer span.End()
+
 		out, err := handle(ctx, in)
 		if err != nil {
+			// The slug only: an error's detail may quote what the client sent.
+			slug, _, _ := strings.Cut(err.Error(), ":")
+			span.RecordError(errors.New(slug))
+			span.SetStatus(codes.Error, slug)
 			var zero Out
 			return nil, zero, err
 		}

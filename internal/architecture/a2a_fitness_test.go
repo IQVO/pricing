@@ -111,7 +111,7 @@ func stringLiterals(f *ast.File) []string {
 
 // forbiddenForA2ABinary names why an import of cmd/a2a is not allowed, or "".
 func forbiddenForA2ABinary(path string) string {
-	for _, bad := range []string{"adapters/outbound/kafka", "adapters/outbound/outbox", "adapters/inbound/kafka", "adapters/inbound/http", "adapters/inbound/requestlog", "adapters/outbound/memory"} {
+	for _, bad := range []string{"adapters/outbound/kafka", "adapters/outbound/outbox", "adapters/inbound/kafka", "adapters/inbound/http", "adapters/outbound/memory"} {
 		if strings.Contains(path, "/internal/"+bad) {
 			return bad
 		}

@@ -2,6 +2,7 @@ package kafka
 
 import (
 	"context"
+	"errors"
 
 	kafkago "github.com/segmentio/kafka-go"
 	"go.opentelemetry.io/otel"
@@ -9,6 +10,8 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/IQVO/pricing/internal/application/errdesc"
 )
 
 // consumerTracerName is the instrumentation scope of the consumer spans.
@@ -69,9 +72,62 @@ func (c *Consumer) handleTraced(ctx context.Context, msg kafkago.Message) error 
 	defer span.End()
 
 	err := c.HandleMessage(ctx, msg.Value)
-	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
+	if err == nil {
+		return nil
 	}
-	return err
+	// A decode failure's text quotes the payload, which stays out of traces.
+	if errors.Is(err, errBadPayload) {
+		recordOn(span, errBadPayload)
+	} else {
+		recordOn(span, err)
+	}
+	return &tracedError{err: err, span: span.SpanContext()}
+}
+
+// tracedError carries the consumer span of a failed attempt to the run loop,
+// whose log lines are written outside that span.
+type tracedError struct {
+	err  error
+	span trace.SpanContext
+}
+
+func (e *tracedError) Error() string { return e.err.Error() }
+
+func (e *tracedError) Unwrap() error { return e.err }
+
+// errContext is ctx carrying the span err failed under, if any, so the log
+// line about the failure gets its trace_id and span_id.
+func errContext(ctx context.Context, err error) context.Context {
+	var te *tracedError
+	if errors.As(err, &te) {
+		return trace.ContextWithSpanContext(ctx, te.span)
+	}
+	return ctx
+}
+
+// startDLQSpan starts the one producer span of a dead-letter publish. Its
+// parent is the trace context the dead-lettered message already carries, and
+// the headers are written unchanged, so a replay keeps the original parent.
+func startDLQSpan(ctx context.Context, msg kafkago.Message) (context.Context, trace.Span) {
+	ctx = otel.GetTextMapPropagator().Extract(ctx, headerCarrier{headers: msg.Headers})
+	return otel.Tracer(consumerTracerName).Start(ctx, "kafka.publish "+msg.Topic,
+		trace.WithSpanKind(trace.SpanKindProducer),
+		trace.WithAttributes(
+			semconv.MessagingSystemKafka,
+			semconv.MessagingDestinationName(msg.Topic),
+			semconv.MessagingOperationName("publish"),
+		),
+	)
+}
+
+func recordOn(span trace.Span, err error) {
+	span.RecordError(errors.New(errdesc.Safe(err)))
+	span.SetStatus(codes.Error, errdesc.Safe(err))
+}
+
+func endSpan(span trace.Span, err error) {
+	if err != nil {
+		recordOn(span, err)
+	}
+	span.End()
 }
