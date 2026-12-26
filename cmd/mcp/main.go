@@ -46,6 +46,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/IQVO/pricing/internal/application/errdesc"
+
 	inboundmcp "github.com/IQVO/pricing/internal/adapters/inbound/mcp"
 	"github.com/IQVO/pricing/internal/adapters/outbound/clock"
 	"github.com/IQVO/pricing/internal/adapters/outbound/postgres"
@@ -58,7 +60,7 @@ const shutdownTimeout = 10 * time.Second
 
 func main() {
 	if err := run(context.Background()); err != nil {
-		slog.Error("mcp server exited with error", "error", err)
+		slog.Error("mcp server exited with error", "error", errdesc.Log(err))
 		os.Exit(1)
 	}
 }

@@ -39,7 +39,7 @@ internal/
       kafka/                the offer-availability consumer, retry loop, dead letters, tracing
       a2a/                  Agent2Agent skills and Agent Card (read-only)
       mcp/                  MCP tools, resource and prompt (read-only, authority L1)
-      requestlog/           access-log middleware
+    httpobs/              HTTP observability chain (spans, metrics, access log)
     outbound/
       postgres/             repositories, unit of work, inbox, outbox, embedded migrations
       kafka/                CloudEvents encoder, writer, relay sink, broker check

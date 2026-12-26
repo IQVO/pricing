@@ -42,6 +42,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/IQVO/pricing/internal/application/errdesc"
+
 	inbounda2a "github.com/IQVO/pricing/internal/adapters/inbound/a2a"
 	"github.com/IQVO/pricing/internal/adapters/outbound/clock"
 	"github.com/IQVO/pricing/internal/adapters/outbound/postgres"
@@ -54,7 +56,7 @@ const shutdownTimeout = 10 * time.Second
 
 func main() {
 	if err := run(context.Background()); err != nil {
-		slog.Error("a2a agent exited with error", "error", err)
+		slog.Error("a2a agent exited with error", "error", errdesc.Log(err))
 		os.Exit(1)
 	}
 }
@@ -91,7 +93,7 @@ func run(ctx context.Context) error {
 	card := inbounda2a.Card(inbounda2a.Config{AgentURL: cfg.agentURL, Version: serviceVersion(os.Getenv)})
 	srv := &http.Server{
 		Addr:              getenv("A2A_ADDR", ":8093"),
-		Handler:           newRouter(inbounda2a.Handler(executor), card, tel.serviceName),
+		Handler:           newRouter(inbounda2a.Handler(executor), card, logger, tel.serviceName),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	return serve(ctx, logger, srv)
