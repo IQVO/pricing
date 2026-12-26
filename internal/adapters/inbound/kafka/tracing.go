@@ -10,6 +10,8 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/IQVO/pricing/internal/application/errdesc"
 )
 
 // consumerTracerName is the instrumentation scope of the consumer spans.
@@ -119,8 +121,8 @@ func startDLQSpan(ctx context.Context, msg kafkago.Message) (context.Context, tr
 }
 
 func recordOn(span trace.Span, err error) {
-	span.RecordError(err)
-	span.SetStatus(codes.Error, err.Error())
+	span.RecordError(errors.New(errdesc.Safe(err)))
+	span.SetStatus(codes.Error, errdesc.Safe(err))
 }
 
 func endSpan(span trace.Span, err error) {

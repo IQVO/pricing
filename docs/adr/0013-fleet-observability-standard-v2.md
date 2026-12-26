@@ -34,3 +34,7 @@ client transport to wrap.
 
 Each relayed message and each query under a span adds a span; volume in the Collector grows accordingly.
 A consumer added later must go through `handleTraced`; a new Kafka writer must open its own producer span.
+
+## Redaction
+
+Error text can quote payload and row values, so none of these sinks records it raw: `outbound/pgtrace` redacts otelpgx errors (SQLSTATE kept), `cloudevents.DataAs` and `Decode` name only the kind and field of a decode failure, and consumer logs, spans and `x-dlq-error` use `errdesc.Safe`.
